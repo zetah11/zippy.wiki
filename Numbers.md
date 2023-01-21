@@ -91,13 +91,13 @@ Arithmetic and bitwise operations are defined for some numeric types.
 |                                     | `delta` | `digits` | `bits` |
 | ----------------------------------- | ------- | -------- | ------ |
 | Basic arithmetic (`+`, `-`, `*`)    | Yes     | Yes      | Yes    |
-| Rounding division (`//`, `mod`)     | Yes     | Yes      | Yes    |
+| (Rounding) division (`//`, `mod`)   | Yes     | Yes      | Yes    |
 | Binary bitwise (`and`, `or`, `xor`) | Yes     | No       | Yes    |
 | Bitwise complement (`not`)          | No      | No       | Yes    |
 
 Casting division like `(/): Int -> Int -> Num` may be implemented manually.
 
-Semantically, every individual numeric operation works "mathematically" - the *exact* result of doing the corresponding mathematical operation on the corresponding mathematical values is then approximated by the target type. Ideally, this is the value that is "nearest", but some leeway is permitted. This means that every individual operation should be correct within some error easily derived from the type. For instance, the result of adding two `digits 15` values together should be correct to at least 15 digits of precision.
+Semantically, every individual numeric operation works "mathematically" - every operand is converted to an unbounded, infinite precision value upon which the operation itself is applied. Then, that *exact* result is attempted a fallible conversion into the target type. If the value is outside the bounds of the target type, then the operation crashes, wraps, or saturates (depending on the target type behavior). The value is also rounded to the closest approximation within that target type. 
 
 ```
 (not 1) : bits 3 = 2
@@ -105,9 +105,22 @@ Semantically, every individual numeric operation works "mathematically" - the *e
 (0.1 + 1234) : digits 4 = 1234  -- or 1234.1
 ```
 
-Certain operations are illegal, such as division by zero. Any operation that results in a value outside the type's range (if any) is also illegal - this is called a bounds check. The exception here is wrapping and saturating types, in which case the result is wrapped around the range until it is within the range, or saturated at the bounds.
+A specific set of operations are illegal, such as division by zero. These always fail.
 
-Bounds checks are always applied after the operation itself.
+## Approximation
+
+A special operator `~` can be used to test for approximate equality. This operator is built-in to the language itself and not shadowable. Its left argument can be any expression with a numeric type, but its right argument must be a numeric literal. Its semantics consist in evaluating the left expression, and then comparing its result to the literal: the literal is treated as both the point of comparison, and also as a specification for the amount of precision for the comparison. Specifically, the comparison evaluates to true if the evaluated value rounds to the given literal, and false otherwise.
+
+```
+0.123 ~ 0.1      -- true, 0.123 in [0.05, 0.15)
+0.1 + 0.2 ~ 0.3  -- true, 0.1 + 0.2 in [0.25, 0.35)
+0.5 ~ 0          -- false, 0.5 not in [-0.5, 0.5)
+6 ~ 100          -- false, 6 not in [50, 150)
+```
+
+Equivalently, for a number like `1.23`, all the values which round to it are in the range `[1.225, 1.235)`, and so the comparison can be done by checking if the number falls in this range.
+
+TODO: Specify which rounding method is used (e.g. does `-50` round to `0` or `-100`?). *Probably* rounding half up or half away from zero is most reasonable in single-comparison cases like these.
 
 ## Representation
 
